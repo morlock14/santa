@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Secret Santa: lock my code</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff7f3;--fg:#2b1a1a;--accent:#c62828;--muted:#7a6262;--line:#e8cfc8;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#1e1414;--fg:#fbeeee;--accent:#ff6b6b;--muted:#c9a9a9;--line:#554040;--card:#2a1c1c}}
+html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center}
+main{width:100%;max-width:440px;padding:28px 20px;text-align:center}
+.emoji{font-size:52px}h1{font-size:24px;margin:8px 0}p{color:var(--muted);margin:6px 0 16px}
+input,textarea{font:inherit;width:100%;box-sizing:border-box;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:17px;margin-bottom:10px}
+textarea{height:130px;font-size:12px;word-break:break-all}
+button{font:inherit;cursor:pointer;display:block;width:100%;padding:15px;border-radius:14px;border:0;background:var(--accent);color:#fff;font-size:18px;font-weight:600;margin-top:6px}
+.err{color:var(--accent);min-height:20px;margin:0}
+</style></head><body><main id="a"></main>
+<script>
+var P=BigInt("0xFFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DDEF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7EDEE386BFB5A899FA5AE9F24117C4B1FE649286651ECE45B3DC2007CB8A163BF0598DA48361C55D39A69163FA8FD24CF5F83655D23DCA3AD961C62F356208552BB9ED529077096966D670C354E4ABC9804F1746C08CA18217C32905E462E36CE3BE39E772C180E86039B2783A2EC07A28FB5C55DF06F4C52C9DE2BCBF6955817183995497CEA956AE515D2261898FA051015728E5A8AACAA68FFFFFFFFFFFFFFFF");
+var a=document.getElementById("a");
+function e(t,c,x){var n=document.createElement(t);if(c)n.className=c;if(x!=null)n.textContent=x;return n}
+function modpow(b,x,m){var r=1n;b%=m;while(x>0n){if(x&1n)r=r*b%m;b=b*b%m;x>>=1n}return r}
+async function pub(name,code){
+  var k=await crypto.subtle.importKey("raw",new TextEncoder().encode(code),"PBKDF2",false,["deriveBits"]);
+  var bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:new TextEncoder().encode("santa:"+name.toLowerCase()),iterations:300000},k,256);
+  var x=BigInt("0x"+Array.from(new Uint8Array(bits)).map(function(b){return b.toString(16).padStart(2,"0")}).join(""));
+  return modpow(2n,x,P).toString(16);
+}
+function form(msg){
+  a.textContent="";
+  a.appendChild(e("div","emoji","\uD83D\uDD12"));
+  a.appendChild(e("h1",null,"Lock my Secret Santa code"));
+  a.appendChild(e("p",null,"Pick a secret code (at least 6 characters, not a birthday). You will need the same code later to see your match. Don\u2019t share it with anyone."));
+  var n=e("input");n.placeholder="Your name";n.autocomplete="off";
+  var c=e("input");c.placeholder="Secret code";c.type="password";
+  var c2=e("input");c2.placeholder="Type the code again";c2.type="password";
+  a.appendChild(n);a.appendChild(c);a.appendChild(c2);
+  a.appendChild(e("p","err",msg||""));
+  var b=e("button",null,"Lock my code");
+  b.onclick=async function(){
+    var nm=n.value.trim();
+    if(!nm)return form("Type your name.");
+    if(c.value.length<6)return form("Code must be at least 6 characters.");
+    if(c.value!==c2.value)return form("The two codes don\u2019t match.");
+    if(!(window.crypto&&crypto.subtle))return form("This app can\u2019t run the lock. Open the file in Chrome or Safari instead.");
+    b.textContent="Working... this can take up to a minute, please wait";
+    b.disabled=true;
+    try{var h=await pub(nm,c.value);done(nm+"|"+h)}catch(x){form("Something went wrong. Open the file in Chrome or Safari and try again.")}
+  };
+  a.appendChild(b);
+}
+function done(s){
+  a.textContent="";
+  a.appendChild(e("div","emoji","\u2705"));
+  a.appendChild(e("h1",null,"Done!"));
+  a.appendChild(e("p",null,"Copy everything in the box and send it to the organizer. It does not reveal your code. Remember your code!"));
+  var t=e("textarea");t.value=s;t.readOnly=true;a.appendChild(t);
+  var b=e("button",null,"Copy");
+  b.onclick=function(){t.select();try{navigator.clipboard.writeText(s)}catch(x){document.execCommand("copy")};b.textContent="Copied!"};
+  a.appendChild(b);
+}
+form();
+</script></body></html>
